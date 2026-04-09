@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Hi Arum</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #000; width: 100vw; height: 100vh; overflow: hidden; }
+    canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+    #greet {
+      position: absolute;
+      bottom: 48px;
+      width: 100%;
+      text-align: center;
+      font-family: Georgia, serif;
+      font-size: 2.2rem;
+      color: #fff;
+      letter-spacing: 8px;
+      text-shadow: 0 0 18px #ea80b0, 0 0 40px #ea80b0aa;
+      pointer-events: none;
+      animation: fadeIn 3s ease forwards;
+      opacity: 0;
+    }
+    @keyframes fadeIn { to { opacity: 1; } }
+    #cat-wrap {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -55%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      opacity: 0;
+      pointer-events: none;
+      animation: catAppear 1.5s ease forwards;
+      animation-delay: 4s;
+    }
+    #cat-img {
+      width: 140px;
+      height: 140px;
+      object-fit: contain;
+      border-radius: 50%;
+      filter: drop-shadow(0 0 14px #ea80b0) drop-shadow(0 0 30px #ea80b0aa);
+    }
+    #for-you {
+      font-family: Georgia, serif;
+      font-size: 1.1rem;
+      color: #ffb6d9;
+      letter-spacing: 5px;
+      text-shadow: 0 0 12px #ea80b0, 0 0 24px #ea80b0aa;
+    }
+    @keyframes catAppear {
+      0%   { opacity: 0; transform: translate(-50%, -55%) scale(0.5); }
+      60%  { opacity: 1; transform: translate(-50%, -55%) scale(1.06); }
+      100% { opacity: 1; transform: translate(-50%, -55%) scale(1); }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="c"></canvas>
+  <div id="cat-wrap">
+    <img id="cat-img" src="images/cat.gif" alt="cat" />
+    <span id="for-you">for you🌹♡</span>
+  </div>
+  <div id="greet">Hi Arum 🌸♡</div>
+
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+
+    let W, H;
+
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+    }
+    resize();
+    window.addEventListener('resize', () => { resize(); initParticles(); initSnowPinks(); });
+
+    const PINKS = [
+      'rgba(234,128,176,',
+      'rgba(255,182,213,',
+      'rgba(255,105,180,',
+      'rgba(255,150,200,',
+      'rgba(220,80,150,',
+      'rgba(255,220,235,',
+    ];
+
+    // Generate heart outline points
+    function heartOutline(cx, cy, scale, count) {
+      const pts = [];
+      for (let i = 0; i < count; i++) {
+        const t = (i / count) * Math.PI * 2;
+        const x = cx + scale * 16 * Math.pow(Math.sin(t), 3) / 16;
+        const y = cy - scale * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16;
+        pts.push({ x, y });
+      }
+      return pts;
+    }
+
+    // Generate random points inside heart
+    function heartFill(cx, cy, scale, count) {
+      const pts = [];
+      for (let i = 0; i < count; i++) {
+        const t = Math.random() * Math.PI * 2;
+        const r = Math.random();
+        const x = cx + scale * r * 16 * Math.pow(Math.sin(t), 3) / 16;
+        const y = cy - scale * r * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16;
+        pts.push({ x, y });
+      }
+      return pts;
+    }
+
+    let particles = [];
+
+    function initParticles() {
+      const cx = W / 2;
+      const cy = H / 2 - 40;
+      const scale = Math.min(W, H) * 0.38;
+      const outline = heartOutline(cx, cy, scale, 220);
+      const fill = heartFill(cx, cy, scale, 280);
+      const targetPts = [...outline, ...fill];
+
+      particles = targetPts.map((tp, i) => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        tx: tp.x,
+        ty: tp.y,
+        vx: 0,
+        vy: 0,
+        r: Math.random() * 2.2 + 0.5,
+        color: PINKS[Math.floor(Math.random() * PINKS.length)],
+        alpha: 0,
+        twinkle: Math.random() * Math.PI * 2,
+        twinkleSpeed: Math.random() * 0.03 + 0.01,
+        formed: false,
+        delay: i * 2,
+        tick: 0,
+      }));
+    }
+
+    // Ambient floating background particles (existing)
+    const ambients = Array.from({ length: 220 }, () => ({
+      x: Math.random() * 1920,
+      y: Math.random() * 1080,
+      r: Math.random() * 2.2 + 0.2,
+      vx: (Math.random() - 0.5) * 0.35,
+      vy: -(Math.random() * 0.45 + 0.08),
+      alpha: Math.random() * 0.18 + 0.04,
+      tw: Math.random() * Math.PI * 2,
+      ts: Math.random() * 0.025 + 0.006,
+      color: PINKS[Math.floor(Math.random() * PINKS.length)],
+    }));
+
+    // ========== PARTIKEL HALUS SNOW-LIKE (PINK TRANSPARAN) ==========
+    let snowPinks = [];
+    function initSnowPinks() {
+      const count = 280; // jumlah partikel lembut
+      snowPinks = [];
+      for (let i = 0; i < count; i++) {
+        snowPinks.push({
+          x: Math.random() * W,
+          y: Math.random() * H,
+          radius: Math.random() * 2.5 + 0.8,  // ukuran kecil hingga sedang
+          alpha: Math.random() * 0.25 + 0.08, // transparan
+          speedY: Math.random() * 0.8 + 0.3,  // kecepatan turun
+          speedX: (Math.random() - 0.5) * 0.3, // gerakan horizontal sangat halus
+          color: PINKS[Math.floor(Math.random() * PINKS.length)] + (Math.random() * 0.4 + 0.2).toFixed(2) + ')',
+          // variasi warna pink pastel
+        });
+      }
+    }
+
+    initParticles();
+    initSnowPinks();
+
+    function animate() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Soft radial glow (existing)
+      const grd = ctx.createRadialGradient(W / 2, H / 2 - 40, 10, W / 2, H / 2 - 40, H * 0.55);
+      grd.addColorStop(0, 'rgba(234,128,176,0.09)');
+      grd.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = grd;
+      ctx.fillRect(0, 0, W, H);
+
+      // ----- GAMBAR PARTIKEL HALUS SNOW (PINK) -----
+      for (let p of snowPinks) {
+        ctx.save();
+        ctx.globalAlpha = p.alpha * (0.6 + 0.4 * Math.sin(Date.now() * 0.002 + p.x)); // efek berkedip lembut
+        ctx.fillStyle = p.color;
+        ctx.shadowBlur = 0; // agar tidak terlalu berat, biarkan natural
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        // update posisi: turun dan sedikit horizontal
+        p.x += p.speedX;
+        p.y += p.speedY;
+
+        // loop jika keluar layar
+        if (p.y > H + 10) {
+          p.y = -10;
+          p.x = Math.random() * W;
+        }
+        if (p.x < -10) p.x = W + 10;
+        if (p.x > W + 10) p.x = -10;
+      }
+
+      // Ambient particles (existing)
+      for (const p of ambients) {
+        p.tw += p.ts;
+        const a = p.alpha * (0.5 + 0.5 * Math.sin(p.tw));
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.shadowColor = '#ea80b0';
+        ctx.shadowBlur = p.r * 3;
+        ctx.fillStyle = p.color + '1)';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        p.x += p.vx;
+        p.y += p.vy;
+        if (p.y < -5) { p.y = H + 5; p.x = Math.random() * W; }
+        if (p.x < -5) p.x = W + 5;
+        if (p.x > W + 5) p.x = -5;
+      }
+
+      // Heart particles (love formation)
+      for (const p of particles) {
+        p.tick++;
+        if (p.tick < p.delay) continue;
+
+        const dx = p.tx - p.x;
+        const dy = p.ty - p.y;
+        const dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist > 1.5) {
+          p.vx += dx * 0.06;
+          p.vy += dy * 0.06;
+          p.vx *= 0.82;
+          p.vy *= 0.82;
+          p.x += p.vx;
+          p.y += p.vy;
+        } else {
+          p.x = p.tx;
+          p.y = p.ty;
+          p.formed = true;
+        }
+
+        if (p.alpha < 1) p.alpha = Math.min(1, p.alpha + 0.04);
+        p.twinkle += p.twinkleSpeed;
+        const a = p.alpha * (p.formed ? (0.55 + 0.45 * Math.sin(p.twinkle)) : 0.9);
+
+        ctx.save();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = p.color + '1)';
+        if (p.formed) {
+          ctx.shadowColor = '#ea80b0';
+          ctx.shadowBlur = 5;
+        }
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
